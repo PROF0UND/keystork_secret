@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package c2papocs.googlera;
+
+import "google/protobuf/timestamp.proto";
+
+
+message GetChallengeRequest {
+  string package_name = 1;
+  string conformance_record = 2;
+}
+
+message GetChallengeResponse {
+  Challenge challenge = 1;
+  CertificateProfileWrapper certificate_profile = 2;
+}
+
+message Challenge {
+  bytes nonce = 1;
+  google.protobuf.Timestamp expiration = 2;
+}
+
+message CertificateProfileWrapper {
+  CertificateProfile profile = 1;
+}
+
+message CertificateProfile {
+  string common_name = 1;
+  string organization = 2;
+  string organizational_unit = 3;
+}
+
+message EnrollAndroidRequest {
+  repeated AndroidEnrollment enrollments = 4;
+}
+
+message AndroidEnrollment {
+  bytes csr = 1;
+  repeated bytes attestation_chain = 2;
+}
+
+message EnrollAndroidResponse {
+  repeated IssuedCertificates issued = 2;
+}
+
+message IssuedCertificates {
+  repeated bytes leaf = 1;
+  repeated bytes ca_chain = 2;
+}
+
+// protobuf-wrapped RFC 3161
+message GetTimestampRequest {
+  bytes timestamp_request = 1;
+}
+
+message GetTimestampResponse {
+  bytes timestamp_response = 1;
+}
+
+message Status {
+  int32 code = 1;
+  string message = 2;
+}

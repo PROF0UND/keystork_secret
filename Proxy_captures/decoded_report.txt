@@ -1,0 +1,124 @@
+
+====================================================================================================
+POST https://c2paregistration.pa.googleapis.com/v0alpha/getChallenge  -> HTTP 200
+====================================================================================================
+[request]  GetChallengeRequest:
+  package_name: "com.google.android.GoogleCamera"
+  
+[response] GetChallengeResponse:
+  challenge {
+    nonce: "\001\310xQ\236C)\236u\351=U\366fYbg\213H\306\240d\312\261\231z\271T\324\035\207\215\273\233,\020S\324|\232\247\251\222\335\302\222\222\310No\271i`\205\027*zn\267z\272\205\036\350\323\25661\330U`\347DfY<n\rC\367w\345rC\3411\327\007\246\263"
+    expiration {
+      seconds: 1796349367
+      nanos: 792547047
+    }
+  }
+  certificate_profile {
+    profile {
+      common_name: "Pixel Camera"
+      organization: "Google LLC"
+    }
+  }
+  
+
+====================================================================================================
+POST https://c2paregistration.pa.googleapis.com/v0alpha/enrollAndroid  -> HTTP 200
+====================================================================================================
+[request] EnrollAndroidRequest (1 enrollment(s)):
+  enrollment[0]:
+    CSR subject: OrderedDict({'common_name': 'Pixel Camera', 'organization_name': 'Google LLC'})
+    attestation_chain (5 cert(s)):
+    --- cert[0] ---
+    subject: CN=Android Keystore Key
+    issuer:  CN=bbdbab1248c8c894254a482039cc061b,O=StrongBox
+    serial:  1
+    validity: 1970-01-01 00:00:00+00:00 -> 9999-12-31 23:59:59+00:00
+    attestation_version:        300
+    attestation_security_level: StrongBox
+    keymint_version:            300
+    keymint_security_level:     StrongBox
+    attestation_challenge:      b'\x01\xc8xQ\x9eC)\x9eu\xe9=U\xf6fYbg\x8bH\xc6\xa0d\xca\xb1\x99z\xb9T\xd4\x1d\x87\x8d\xbb\x9b,\x10S\xd4|\x9a\xa7\xa9\x92\xdd\xc2\x92\x92\xc8No\xb9i`\x85\x17*zn\xb7z\xba\x85\x1e\xe8\xd3\xae61\xd8U`\xe7DfY<n\rC\xf7w\xe5rC\xe11\xd7\x07\xa6\xb3'
+    unique_id:                  b''
+    software_enforced:
+      creation_date_time           = 1796348768631
+      attestation_application_id   = '304f31293027041f636f6d2e676f6f676c652e616e64726f69642e476f6f676c6543616d65726102040424349e31220420f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83'
+    hardware_enforced:
+      purpose                      = [2]
+      algorithm                    = 3
+      key_size                     = 256
+      digest                       = [4]
+      ec_curve                     = 1
+      origin                       = 0
+      root_of_trust:
+        verified_boot_key = 244baaf78d0fee555a562fdd3f70ef61036492fba7ad192b83bb8d427e380b17
+        device_locked     = True
+        verified_boot_state = Verified
+        verified_boot_hash  = 8bb77c862dd42eda95ce182b2a2b01a7eb8d9e4b22293b9a1a374c4febd2abe2
+      os_version                   = 170000
+      os_patch_level               = 202608
+      attestation_id_brand         = 'google'
+      attestation_id_device        = 'blazer'
+      attestation_id_product       = 'blazer'
+      attestation_id_manufacturer  = 'Google'
+      attestation_id_model         = 'Pixel 10 Pro'
+      vendor_patch_level           = 20260805
+      boot_patch_level             = 20260805
+    --- cert[1] ---
+    subject: CN=bbdbab1248c8c894254a482039cc061b,O=StrongBox
+    issuer:  CN=Droid CA3,O=Google LLC
+    serial:  bbdbab1248c8c894254a482039cc061b
+    validity: 2026-12-01 23:26:40+00:00 -> 2026-12-15 12:32:21+00:00
+    (no Android Key Attestation extension on this cert)
+    --- cert[2] ---
+    subject: CN=Droid CA3,O=Google LLC
+    issuer:  CN=Droid CA2,O=Google LLC
+    serial:  6b304575e8c0f30f79d47cdc412f719729dff2
+    validity: 2026-11-28 05:15:04+00:00 -> 2027-02-06 05:15:03+00:00
+    (no Android Key Attestation extension on this cert)
+    --- cert[3] ---
+    subject: CN=Droid CA2,O=Google LLC
+    issuer:  C=US,O=Google LLC,OU=Android,CN=Key Attestation CA1
+    serial:  f2c2fe02dfcdd01181e4a3e6b369a28c
+    validity: 2026-02-09 20:01:11+00:00 -> 2029-02-08 20:01:11+00:00
+    (no Android Key Attestation extension on this cert)
+    --- cert[4] ---
+    subject: C=US,O=Google LLC,OU=Android,CN=Key Attestation CA1
+    issuer:  C=US,O=Google LLC,OU=Android,CN=Key Attestation CA1
+    serial:  84a9d0297b0eb58ae7ff0e80de760605
+    validity: 2025-07-17 22:32:18+00:00 -> 2035-07-15 22:32:18+00:00
+    (no Android Key Attestation extension on this cert)
+[response] EnrollAndroidResponse (1 issued batch(es)):
+  issued[0]: 1 leaf cert(s), 1 CA cert(s)
+    leaf[0] subject: CN=Pixel Camera,O=Google LLC,C=US
+    leaf[0] issuer:  CN=Google C2PA Mobile A 1P ICA G3 L2,O=Google LLC,C=US
+    leaf[0] validity: 2026-12-04 00:46:09+00:00 -> 2027-01-03 00:46:08+00:00
+    ca_chain[0] subject: CN=Google C2PA Mobile A 1P ICA G3 L2,O=Google LLC,C=US
+    ca_chain[0] issuer:  CN=Google C2PA Root CA G3,O=Google LLC,C=US
+
+====================================================================================================
+POST http://127.0.0.1:43523/  -> HTTP 200
+====================================================================================================
+[request] (local TimestampProxy relay) RFC3161 TimeStampReq:
+    hash_algorithm: sha256
+    hashed_message: cc9ac876b09be4530b07e4fdbec454008a2b6e322be894202414a4e83323216f
+    nonce:          11730418081552877078
+    cert_req:       True
+[response] RFC3161 TimeStampResp:
+    status: granted
+    gen_time: 2026-12-04 01:46:10+00:00
+    tsa:      (not present)
+    serial_number: 244004616855601056207307670319144063138209321308
+
+====================================================================================================
+POST https://coretimestamping.pa.googleapis.com/v0alpha/getTimestamp  -> HTTP 200
+====================================================================================================
+[request] GetTimestampRequest -> RFC3161 TimeStampReq:
+    hash_algorithm: sha256
+    hashed_message: cc9ac876b09be4530b07e4fdbec454008a2b6e322be894202414a4e83323216f
+    nonce:          11730418081552877078
+    cert_req:       True
+[response] GetTimestampResponse -> RFC3161 TimeStampResp:
+    status: granted
+    gen_time: 2026-12-04 01:46:10+00:00
+    tsa:      (not present)
+    serial_number: 244004616855601056207307670319144063138209321308
