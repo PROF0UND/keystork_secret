@@ -87,3 +87,4 @@ server/agent/apk/.gradle/
 
 # Local SDK and NDK paths
 env.sh
+Downloads.pem
