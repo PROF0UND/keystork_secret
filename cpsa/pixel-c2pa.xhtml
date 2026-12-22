@@ -1,0 +1,1221 @@
+<?xml version="1.0"?>
+<!-- CPSA 4.4.8 -->
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+ <title>Google's implementation of C2PA on Pixel devices</title>
+ <meta http-equiv="content-type" content="application/xhtml+xml; charset=UTF-8" />
+ <style>
+  svg.diagram { border-width: 1px; border-style: solid }
+ </style>
+</head>
+<body>
+
+<pre>(herald &quot;Google&apos;s implementation of C2PA on Pixel devices&quot;)
+(comment &quot;CPSA 4.4.8&quot;)
+(comment &quot;All input read from pixel-c2pa.scm&quot;)</pre>
+
+<p id="top">Trees: <a href="#t0">0</a> <a href="#t5">5</a>.</p>
+
+<p id="t0">Tree <a href="#top">0</a>, POV <a href="#k0">0</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.600pt' height='79.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.600 79.920' font-size='12.000'>
+  <text
+   x='239.640' y='26.040'
+   style='font-weight: bold; text-anchor: middle; fill: blue;'
+   onclick='window.open(&quot;#k4&quot;, &quot;_self&quot;)'>4</text>
+  <line
+   x1='189.720' y1='39.960' x2='239.640' y2='39.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <text
+   x='189.720' y='26.040' style='text-anchor: middle; fill: black;'
+   onclick='window.open(&quot;#k3&quot;, &quot;_self&quot;)'>3</text>
+  <line
+   x1='139.800' y1='39.960' x2='189.720' y2='39.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <text
+   x='139.800' y='26.040' style='text-anchor: middle; fill: black;'
+   onclick='window.open(&quot;#k2&quot;, &quot;_self&quot;)'>2</text>
+  <line
+   x1='89.880' y1='39.960' x2='139.800' y2='39.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <text
+   x='89.880' y='26.040' style='text-anchor: middle; fill: black;'
+   onclick='window.open(&quot;#k1&quot;, &quot;_self&quot;)'>1</text>
+  <line
+   x1='39.960' y1='39.960' x2='89.880' y2='39.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <text
+   x='39.960' y='26.040' style='text-anchor: middle; fill: black;'
+   onclick='window.open(&quot;#k0&quot;, &quot;_self&quot;)'>0</text>
+  </svg></div>
+
+<pre>(defprotocol pixel-c2pa basic
+  (defrole pixel
+    (vars
+      (nonce challange-request nonce-experation-info attestation-chain
+        attestation-info certificate-sign-request X509-certificate
+        ca-certificate-chain photo generate_manifest text)
+      (attestation-public-key c2pa-public-key akey))
+    (trace (send challange-request)
+      (recv (cat nonce nonce-experation-info))
+      (send (cat nonce nonce-experation-info))
+      (recv
+        (cat
+          (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key
+            (invk attestation-public-key)) attestation-chain))
+      (send
+        (cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request))
+      (recv
+        (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request (invk c2pa-public-key)))
+      (send
+        (cat &quot;enrollAndroid&quot;
+          (cat &quot;csr&quot; c2pa-public-key certificate-sign-request
+            (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+              certificate-sign-request (invk c2pa-public-key)))
+          attestation-chain))
+      (recv (cat X509-certificate ca-certificate-chain))
+      (send (cat &quot;Taking Picture&quot; generate_manifest (hash photo)))
+      (recv
+        (enc &quot;Signed Picture&quot; generate_manifest (hash photo)
+          (invk c2pa-public-key)))))
+  (defrole pixel-strongbox
+    (vars
+      (nonce nonce-experation-info attestation-info attestation-chain
+        certificate-sign-request photo generate_manifest text)
+      (attestation-public-key c2pa-public-key akey))
+    (trace (recv (cat nonce nonce-experation-info))
+      (send
+        (cat
+          (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key
+            (invk attestation-public-key)) attestation-chain))
+      (recv
+        (cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request))
+      (send
+        (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request (invk c2pa-public-key)))
+      (recv (cat &quot;Taking Picture&quot; generate_manifest (hash photo)))
+      (send
+        (enc &quot;Signed Picture&quot; generate_manifest (hash photo)
+          (invk c2pa-public-key))))
+    (non-orig (invk attestation-public-key))
+    (uniq-gen c2pa-public-key))
+  (defrole google-service
+    (vars
+      (nonce challange-request nonce-experation-info attestation-chain
+        certificate-sign-request X509-certificate ca-certificate-chain
+        text) (c2pa-public-key akey))
+    (trace (recv challange-request)
+      (send (cat nonce nonce-experation-info))
+      (recv
+        (cat &quot;enrollAndroid&quot;
+          (cat &quot;csr&quot; c2pa-public-key certificate-sign-request
+            (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+              certificate-sign-request (invk c2pa-public-key)))
+          attestation-chain))
+      (send (cat X509-certificate ca-certificate-chain)))
+    (uniq-orig nonce))
+  (defgenrule neqRl_indx
+    (forall ((x indx)) (implies (fact neq x x) (false))))
+  (defgenrule neqRl_strd
+    (forall ((x strd)) (implies (fact neq x x) (false))))
+  (defgenrule neqRl_mesg
+    (forall ((x mesg)) (implies (fact neq x x) (false)))))</pre>
+
+<p id="k0">Item <a href="#t0">0</a>, Child: <a href="#k1">1</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.840pt' height='829.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.840 829.920' font-size='12.000'>
+  <defs>
+   <marker
+    id='arrow' orient='auto' markerWidth='5' markerHeight='10' refX='5'
+    refY='5'>
+    <path
+     d='M 0 0 5 5 0 10'
+     style='stroke-width: 2; fill: none; stroke: black;'/></marker>
+   </defs>
+  <line
+   x1='239.880' y1='114.960' x2='239.880' y2='489.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='139.920' y1='114.960' x2='139.920' y2='339.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='39.960' y1='114.960' x2='39.960' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle style='fill: blue;' cx='239.880' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='339.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle style='fill: blue;' cx='239.880' cy='264.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle cx='239.880' cy='189.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: red;' cx='239.880' cy='114.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle cx='139.920' cy='339.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle style='fill: red;' cx='139.920' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='139.920' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle style='fill: blue;' cx='139.920' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='789.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle cx='39.960' cy='714.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='639.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle cx='39.960' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle cx='39.960' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle style='fill: red;' cx='39.960' cy='339.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='39.960' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: red;' cx='39.960' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle cx='39.960' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>((nonce nonce) (nonce-experation-info nonce-experation-info) (attestation-info attestation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='239.880' y='77.460'
+    style='text-anchor: middle;'>pixel-strongbox</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='139.920' y='77.460'
+    style='text-anchor: middle;'>google-service</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (attestation-info attestation-info) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text x='39.960' y='77.460' style='text-anchor: middle;'>pixel</text>
+   </g>
+  <text
+   x='139.920' y='39.960'
+   style='text-anchor: middle;'>pixel-c2pa 0</text></svg></div>
+
+<pre>(defskeleton pixel-c2pa
+  (vars
+    (challange-request nonce nonce-experation-info attestation-chain
+      certificate-sign-request attestation-info X509-certificate
+      ca-certificate-chain photo generate_manifest text)
+    (attestation-public-key c2pa-public-key akey))
+  (defstrand pixel 10 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (attestation-info attestation-info)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand google-service 4 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand pixel-strongbox 6 (nonce nonce)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-info attestation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (non-orig (invk attestation-public-key) (invk c2pa-public-key))
+  (uniq-orig nonce)
+  (uniq-gen c2pa-public-key)
+  (label 0)
+  (unrealized (0 1) (0 3) (0 5) (0 9) (1 2) (2 0))
+  (preskeleton)
+  (maps
+    ((0 1 2)
+      ((challange-request challange-request) (nonce nonce)
+        (nonce-experation-info nonce-experation-info)
+        (attestation-chain attestation-chain)
+        (certificate-sign-request certificate-sign-request)
+        (attestation-info attestation-info)
+        (X509-certificate X509-certificate)
+        (ca-certificate-chain ca-certificate-chain) (photo photo)
+        (generate_manifest generate_manifest)
+        (attestation-public-key attestation-public-key)
+        (c2pa-public-key c2pa-public-key))))
+  (origs (nonce (1 1)))
+  (ugens (c2pa-public-key (2 1)))
+  (comment &quot;Not a skeleton&quot;))</pre>
+
+<p id="k1">Item <a href="#t0">1</a>, Parent: <a href="#k0">0</a>, Child: <a href="#k2">2</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.840pt' height='829.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.840 829.920' font-size='12.000'>
+  <defs>
+   <marker
+    id='arrow' orient='auto' markerWidth='5' markerHeight='10' refX='5'
+    refY='5'>
+    <path
+     d='M 0 0 5 5 0 10'
+     style='stroke-width: 2; fill: none; stroke: black;'/></marker>
+   </defs>
+  <line
+   x1='239.880' y1='189.960' x2='239.880' y2='564.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='139.920' y1='114.960' x2='139.920' y2='339.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='39.960' y1='114.960' x2='39.960' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle style='fill: blue;' cx='239.880' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle style='fill: blue;' cx='239.880' cy='339.960' r='6.000'/></g>
+  <path
+   d='M 239.880 264.960 Q 142.729 263.906 45.578 337.852'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 239.880 264.960 Q 192.900 264.960 145.920 264.960'
+   style='stroke-dasharray: 6.000,2.400; stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle cx='239.880' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='239.880' cy='189.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle cx='139.920' cy='339.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle style='fill: red;' cx='139.920' cy='264.960' r='6.000'/></g>
+  <path
+   d='M 139.920 189.960 Q 92.940 189.960 45.960 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 139.920 189.960 Q 186.900 189.960 233.880 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='139.920' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle style='fill: blue;' cx='139.920' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='789.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle cx='39.960' cy='714.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='639.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle cx='39.960' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle cx='39.960' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='339.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='39.960' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='39.960' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle cx='39.960' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>((nonce nonce) (nonce-experation-info nonce-experation-info) (attestation-info attestation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='239.880' y='77.460'
+    style='text-anchor: middle;'>pixel-strongbox</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='139.920' y='77.460'
+    style='text-anchor: middle;'>google-service</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (attestation-info attestation-info) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text x='39.960' y='77.460' style='text-anchor: middle;'>pixel</text>
+   </g>
+  <text
+   x='139.920' y='39.960'
+   style='text-anchor: middle;'>pixel-c2pa 1</text></svg></div>
+
+<pre>(defskeleton pixel-c2pa
+  (vars
+    (challange-request nonce nonce-experation-info attestation-chain
+      certificate-sign-request attestation-info X509-certificate
+      ca-certificate-chain photo generate_manifest text)
+    (attestation-public-key c2pa-public-key akey))
+  (defstrand pixel 10 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (attestation-info attestation-info)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand google-service 4 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand pixel-strongbox 6 (nonce nonce)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-info attestation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (precedes ((1 1) (0 1)) ((1 1) (2 0)) ((2 1) (0 3)) ((2 1) (1 2)))
+  (non-orig (invk attestation-public-key) (invk c2pa-public-key))
+  (uniq-orig nonce)
+  (uniq-gen c2pa-public-key)
+  (label 1)
+  (parent 0)
+  (unrealized (0 5) (0 9) (1 2))
+  (maps
+    ((0 1 2)
+      ((challange-request challange-request) (nonce nonce)
+        (nonce-experation-info nonce-experation-info)
+        (attestation-chain attestation-chain)
+        (certificate-sign-request certificate-sign-request)
+        (attestation-info attestation-info)
+        (X509-certificate X509-certificate)
+        (ca-certificate-chain ca-certificate-chain) (photo photo)
+        (generate_manifest generate_manifest)
+        (attestation-public-key attestation-public-key)
+        (c2pa-public-key c2pa-public-key))))
+  (origs (nonce (1 1)))
+  (ugens (c2pa-public-key (2 1)))
+  (comment &quot;1 in cohort - 1 not yet seen&quot;))</pre>
+
+<p id="k2">Item <a href="#t0">2</a>, Parent: <a href="#k1">1</a>, Child: <a href="#k3">3</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.840pt' height='829.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.840 829.920' font-size='12.000'>
+  <defs>
+   <marker
+    id='arrow' orient='auto' markerWidth='5' markerHeight='10' refX='5'
+    refY='5'>
+    <path
+     d='M 0 0 5 5 0 10'
+     style='stroke-width: 2; fill: none; stroke: black;'/></marker>
+   </defs>
+  <line
+   x1='239.880' y1='189.960' x2='239.880' y2='564.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='139.920' y1='114.960' x2='139.920' y2='489.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='39.960' y1='114.960' x2='39.960' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle style='fill: blue;' cx='239.880' cy='489.960' r='6.000'/></g>
+  <path
+   d='M 239.880 414.960 Q 192.900 414.960 145.920 414.960'
+   style='stroke-dasharray: 6.000,2.400; stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle style='fill: blue;' cx='239.880' cy='339.960' r='6.000'/></g>
+  <path
+   d='M 239.880 264.960 Q 142.729 263.906 45.578 337.852'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle cx='239.880' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='239.880' cy='189.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle cx='139.920' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle style='fill: blue;' cx='139.920' cy='414.960' r='6.000'/></g>
+  <path
+   d='M 139.920 189.960 Q 92.940 189.960 45.960 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 139.920 189.960 Q 186.900 189.960 233.880 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='139.920' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle style='fill: blue;' cx='139.920' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='789.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle cx='39.960' cy='714.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='639.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle cx='39.960' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle cx='39.960' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='339.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='39.960' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='39.960' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle cx='39.960' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>((nonce nonce) (nonce-experation-info nonce-experation-info) (attestation-info attestation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='239.880' y='77.460'
+    style='text-anchor: middle;'>pixel-strongbox</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='139.920' y='77.460'
+    style='text-anchor: middle;'>google-service</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (attestation-info attestation-info) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text x='39.960' y='77.460' style='text-anchor: middle;'>pixel</text>
+   </g>
+  <text
+   x='139.920' y='39.960'
+   style='text-anchor: middle;'>pixel-c2pa 2</text></svg></div>
+
+<pre>(defskeleton pixel-c2pa
+  (vars
+    (challange-request nonce nonce-experation-info attestation-chain
+      certificate-sign-request attestation-info X509-certificate
+      ca-certificate-chain photo generate_manifest text)
+    (attestation-public-key c2pa-public-key akey))
+  (defstrand pixel 10 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (attestation-info attestation-info)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand google-service 4 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand pixel-strongbox 6 (nonce nonce)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-info attestation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (precedes ((1 1) (0 1)) ((1 1) (2 0)) ((2 1) (0 3)) ((2 3) (1 2)))
+  (non-orig (invk attestation-public-key) (invk c2pa-public-key))
+  (uniq-orig nonce)
+  (uniq-gen c2pa-public-key)
+  (operation encryption-test (displaced 3 2 pixel-strongbox 4)
+    (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+      certificate-sign-request (invk c2pa-public-key)) (1 2))
+  (strand-map 0 1 2)
+  (label 2)
+  (parent 1)
+  (unrealized (0 5) (0 9))
+  (maps
+    ((0 1 2)
+      ((challange-request challange-request) (nonce nonce)
+        (nonce-experation-info nonce-experation-info)
+        (attestation-chain attestation-chain)
+        (certificate-sign-request certificate-sign-request)
+        (attestation-info attestation-info)
+        (X509-certificate X509-certificate)
+        (ca-certificate-chain ca-certificate-chain) (photo photo)
+        (generate_manifest generate_manifest)
+        (attestation-public-key attestation-public-key)
+        (c2pa-public-key c2pa-public-key))))
+  (origs (nonce (1 1)))
+  (ugens (c2pa-public-key (2 1)))
+  (comment &quot;1 in cohort - 1 not yet seen&quot;))</pre>
+
+<p id="k3">Item <a href="#t0">3</a>, Parent: <a href="#k2">2</a>, Child: <a href="#k4">4</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.840pt' height='829.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.840 829.920' font-size='12.000'>
+  <defs>
+   <marker
+    id='arrow' orient='auto' markerWidth='5' markerHeight='10' refX='5'
+    refY='5'>
+    <path
+     d='M 0 0 5 5 0 10'
+     style='stroke-width: 2; fill: none; stroke: black;'/></marker>
+   </defs>
+  <line
+   x1='239.880' y1='189.960' x2='239.880' y2='564.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='139.920' y1='114.960' x2='139.920' y2='489.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='39.960' y1='114.960' x2='39.960' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle style='fill: blue;' cx='239.880' cy='489.960' r='6.000'/></g>
+  <path
+   d='M 239.880 414.960 Q 142.729 413.906 45.578 487.852'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 239.880 414.960 Q 192.900 414.960 145.920 414.960'
+   style='stroke-dasharray: 6.000,2.400; stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle style='fill: blue;' cx='239.880' cy='339.960' r='6.000'/></g>
+  <path
+   d='M 239.880 264.960 Q 142.729 263.906 45.578 337.852'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle cx='239.880' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='239.880' cy='189.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle cx='139.920' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle style='fill: blue;' cx='139.920' cy='414.960' r='6.000'/></g>
+  <path
+   d='M 139.920 189.960 Q 92.940 189.960 45.960 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 139.920 189.960 Q 186.900 189.960 233.880 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='139.920' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle style='fill: blue;' cx='139.920' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle style='fill: red;' cx='39.960' cy='789.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle cx='39.960' cy='714.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='639.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle cx='39.960' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle style='fill: blue;' cx='39.960' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle cx='39.960' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='339.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='39.960' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='39.960' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle cx='39.960' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>((nonce nonce) (nonce-experation-info nonce-experation-info) (attestation-info attestation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='239.880' y='77.460'
+    style='text-anchor: middle;'>pixel-strongbox</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='139.920' y='77.460'
+    style='text-anchor: middle;'>google-service</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (attestation-info attestation-info) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text x='39.960' y='77.460' style='text-anchor: middle;'>pixel</text>
+   </g>
+  <text
+   x='139.920' y='39.960'
+   style='text-anchor: middle;'>pixel-c2pa 3</text></svg></div>
+
+<pre>(defskeleton pixel-c2pa
+  (vars
+    (challange-request nonce nonce-experation-info attestation-chain
+      certificate-sign-request attestation-info X509-certificate
+      ca-certificate-chain photo generate_manifest text)
+    (attestation-public-key c2pa-public-key akey))
+  (defstrand pixel 10 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (attestation-info attestation-info)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand google-service 4 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand pixel-strongbox 6 (nonce nonce)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-info attestation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (precedes ((1 1) (0 1)) ((1 1) (2 0)) ((2 1) (0 3)) ((2 3) (0 5))
+    ((2 3) (1 2)))
+  (non-orig (invk attestation-public-key) (invk c2pa-public-key))
+  (uniq-orig nonce)
+  (uniq-gen c2pa-public-key)
+  (operation encryption-test (displaced 3 2 pixel-strongbox 4)
+    (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+      certificate-sign-request (invk c2pa-public-key)) (0 5))
+  (strand-map 0 1 2)
+  (label 3)
+  (parent 2)
+  (unrealized (0 9))
+  (maps
+    ((0 1 2)
+      ((challange-request challange-request) (nonce nonce)
+        (nonce-experation-info nonce-experation-info)
+        (attestation-chain attestation-chain)
+        (certificate-sign-request certificate-sign-request)
+        (attestation-info attestation-info)
+        (X509-certificate X509-certificate)
+        (ca-certificate-chain ca-certificate-chain) (photo photo)
+        (generate_manifest generate_manifest)
+        (attestation-public-key attestation-public-key)
+        (c2pa-public-key c2pa-public-key))))
+  (origs (nonce (1 1)))
+  (ugens (c2pa-public-key (2 1)))
+  (comment &quot;1 in cohort - 1 not yet seen&quot;))</pre>
+
+<p id="k4">Item <a href="#t0">4</a>, Parent: <a href="#k3">3</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.840pt' height='829.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.840 829.920' font-size='12.000'>
+  <defs>
+   <marker
+    id='arrow' orient='auto' markerWidth='5' markerHeight='10' refX='5'
+    refY='5'>
+    <path
+     d='M 0 0 5 5 0 10'
+     style='stroke-width: 2; fill: none; stroke: black;'/></marker>
+   </defs>
+  <line
+   x1='239.880' y1='189.960' x2='239.880' y2='564.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='139.920' y1='114.960' x2='139.920' y2='489.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='39.960' y1='114.960' x2='39.960' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <path
+   d='M 239.880 564.960 Q 141.913 637.717 43.945 785.475'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle style='fill: blue;' cx='239.880' cy='489.960' r='6.000'/></g>
+  <path
+   d='M 239.880 414.960 Q 142.729 413.906 45.578 487.852'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 239.880 414.960 Q 192.900 414.960 145.920 414.960'
+   style='stroke-dasharray: 6.000,2.400; stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle style='fill: blue;' cx='239.880' cy='339.960' r='6.000'/></g>
+  <path
+   d='M 239.880 264.960 Q 142.729 263.906 45.578 337.852'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle cx='239.880' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='239.880' cy='189.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle cx='139.920' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle style='fill: blue;' cx='139.920' cy='414.960' r='6.000'/></g>
+  <path
+   d='M 139.920 189.960 Q 92.940 189.960 45.960 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <path
+   d='M 139.920 189.960 Q 186.900 189.960 233.880 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='139.920' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle style='fill: blue;' cx='139.920' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle style='fill: blue;' cx='39.960' cy='789.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle cx='39.960' cy='714.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='639.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle cx='39.960' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle style='fill: blue;' cx='39.960' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle cx='39.960' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='339.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='39.960' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='39.960' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle cx='39.960' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>((nonce nonce) (nonce-experation-info nonce-experation-info) (attestation-info attestation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='239.880' y='77.460'
+    style='text-anchor: middle;'>pixel-strongbox</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='139.920' y='77.460'
+    style='text-anchor: middle;'>google-service</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (attestation-info attestation-info) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text x='39.960' y='77.460' style='text-anchor: middle;'>pixel</text>
+   </g>
+  <text
+   x='139.920' y='39.960'
+   style='text-anchor: middle;'>pixel-c2pa 4</text></svg></div>
+
+<pre>(defskeleton pixel-c2pa
+  (vars
+    (challange-request nonce nonce-experation-info attestation-chain
+      certificate-sign-request attestation-info X509-certificate
+      ca-certificate-chain photo generate_manifest text)
+    (attestation-public-key c2pa-public-key akey))
+  (defstrand pixel 10 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (attestation-info attestation-info)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand google-service 4 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand pixel-strongbox 6 (nonce nonce)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-info attestation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (precedes ((1 1) (0 1)) ((1 1) (2 0)) ((2 1) (0 3)) ((2 3) (0 5))
+    ((2 3) (1 2)) ((2 5) (0 9)))
+  (non-orig (invk attestation-public-key) (invk c2pa-public-key))
+  (uniq-orig nonce)
+  (uniq-gen c2pa-public-key)
+  (operation encryption-test (displaced 3 2 pixel-strongbox 6)
+    (enc &quot;Signed Picture&quot; generate_manifest (hash photo)
+      (invk c2pa-public-key)) (0 9))
+  (strand-map 0 1 2)
+  (label 4)
+  (parent 3)
+  (realized)
+  (shape)
+  (maps
+    ((0 1 2)
+      ((challange-request challange-request) (nonce nonce)
+        (nonce-experation-info nonce-experation-info)
+        (attestation-chain attestation-chain)
+        (certificate-sign-request certificate-sign-request)
+        (attestation-info attestation-info)
+        (X509-certificate X509-certificate)
+        (ca-certificate-chain ca-certificate-chain) (photo photo)
+        (generate_manifest generate_manifest)
+        (attestation-public-key attestation-public-key)
+        (c2pa-public-key c2pa-public-key))))
+  (origs (nonce (1 1)))
+  (ugens (c2pa-public-key (2 1))))</pre>
+
+<p id="t5">Tree <a href="#top">5</a>, POV <a href="#k5">5</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='79.920pt' height='79.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 79.920 79.920' font-size='12.000'>
+  <text
+   x='39.960' y='26.040'
+   style='font-weight: bold; text-anchor: middle; fill: blue;'
+   onclick='window.open(&quot;#k5&quot;, &quot;_self&quot;)'>5</text>
+  </svg></div>
+
+<pre>(defprotocol pixel-c2pa basic
+  (defrole pixel
+    (vars
+      (nonce challange-request nonce-experation-info attestation-chain
+        attestation-info certificate-sign-request X509-certificate
+        ca-certificate-chain photo generate_manifest text)
+      (attestation-public-key c2pa-public-key akey))
+    (trace (send challange-request)
+      (recv (cat nonce nonce-experation-info))
+      (send (cat nonce nonce-experation-info))
+      (recv
+        (cat
+          (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key
+            (invk attestation-public-key)) attestation-chain))
+      (send
+        (cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request))
+      (recv
+        (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request (invk c2pa-public-key)))
+      (send
+        (cat &quot;enrollAndroid&quot;
+          (cat &quot;csr&quot; c2pa-public-key certificate-sign-request
+            (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+              certificate-sign-request (invk c2pa-public-key)))
+          attestation-chain))
+      (recv (cat X509-certificate ca-certificate-chain))
+      (send (cat &quot;Taking Picture&quot; generate_manifest (hash photo)))
+      (recv
+        (enc &quot;Signed Picture&quot; generate_manifest (hash photo)
+          (invk c2pa-public-key)))))
+  (defrole pixel-strongbox
+    (vars
+      (nonce nonce-experation-info attestation-info attestation-chain
+        certificate-sign-request photo generate_manifest text)
+      (attestation-public-key c2pa-public-key akey))
+    (trace (recv (cat nonce nonce-experation-info))
+      (send
+        (cat
+          (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key
+            (invk attestation-public-key)) attestation-chain))
+      (recv
+        (cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request))
+      (send
+        (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+          certificate-sign-request (invk c2pa-public-key)))
+      (recv (cat &quot;Taking Picture&quot; generate_manifest (hash photo)))
+      (send
+        (enc &quot;Signed Picture&quot; generate_manifest (hash photo)
+          (invk c2pa-public-key))))
+    (non-orig (invk attestation-public-key))
+    (uniq-gen c2pa-public-key))
+  (defrole google-service
+    (vars
+      (nonce challange-request nonce-experation-info attestation-chain
+        certificate-sign-request X509-certificate ca-certificate-chain
+        text) (c2pa-public-key akey))
+    (trace (recv challange-request)
+      (send (cat nonce nonce-experation-info))
+      (recv
+        (cat &quot;enrollAndroid&quot;
+          (cat &quot;csr&quot; c2pa-public-key certificate-sign-request
+            (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key
+              certificate-sign-request (invk c2pa-public-key)))
+          attestation-chain))
+      (send (cat X509-certificate ca-certificate-chain)))
+    (uniq-orig nonce))
+  (defgenrule neqRl_indx
+    (forall ((x indx)) (implies (fact neq x x) (false))))
+  (defgenrule neqRl_strd
+    (forall ((x strd)) (implies (fact neq x x) (false))))
+  (defgenrule neqRl_mesg
+    (forall ((x mesg)) (implies (fact neq x x) (false)))))</pre>
+
+<p id="k5">Item <a href="#t5">5</a>.</p>
+
+<div>
+ <svg
+  class='diagram' width='279.840pt' height='829.920pt'
+  xmlns='http://www.w3.org/2000/svg' version='1.1'
+  viewBox='0 0 279.840 829.920' font-size='12.000'>
+  <defs>
+   <marker
+    id='arrow' orient='auto' markerWidth='5' markerHeight='10' refX='5'
+    refY='5'>
+    <path
+     d='M 0 0 5 5 0 10'
+     style='stroke-width: 2; fill: none; stroke: black;'/></marker>
+   </defs>
+  <line
+   x1='239.880' y1='264.960' x2='239.880' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='139.920' y1='114.960' x2='139.920' y2='639.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <line
+   x1='39.960' y1='114.960' x2='39.960' y2='789.960'
+   style='stroke-width: 0.960; stroke: gray;'/>
+  <path
+   d='M 239.880 789.960 Q 142.920 752.460 45.960 789.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='789.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle style='fill: blue;' cx='239.880' cy='714.960' r='6.000'/></g>
+  <path
+   d='M 239.880 489.960 Q 142.920 452.460 45.960 489.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle cx='239.880' cy='489.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle style='fill: blue;' cx='239.880' cy='414.960' r='6.000'/></g>
+  <path
+   d='M 239.880 339.960 Q 142.920 302.460 45.960 339.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle cx='239.880' cy='339.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='239.880' cy='264.960' r='6.000'/></g>
+  <path
+   d='M 139.920 639.960 Q 92.940 639.960 45.960 639.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle cx='139.920' cy='639.960' r='6.000'/></g>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle style='fill: blue;' cx='139.920' cy='564.960' r='6.000'/></g>
+  <path
+   d='M 139.920 189.960 Q 92.940 189.960 45.960 189.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='139.920' cy='189.960' r='6.000'/></g>
+  <g><title>challange-request</title>
+   <circle style='fill: blue;' cx='139.920' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Picture&quot; generate_manifest (hash photo) (invk c2pa-public-key))</title>
+   <circle style='fill: blue;' cx='39.960' cy='789.960' r='6.000'/></g>
+  <path
+   d='M 39.960 714.960 Q 136.920 677.460 233.880 714.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat &quot;Taking Picture&quot; generate_manifest (hash photo))</title>
+   <circle cx='39.960' cy='714.960' r='6.000'/></g>
+  <g><title>(cat X509-certificate ca-certificate-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='639.960' r='6.000'/></g>
+  <path
+   d='M 39.960 564.960 Q 86.940 564.960 133.920 564.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat &quot;enrollAndroid&quot; (cat &quot;csr&quot; c2pa-public-key certificate-sign-request (enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))) attestation-chain)</title>
+   <circle cx='39.960' cy='564.960' r='6.000'/></g>
+  <g>
+   <title>(enc &quot;Signed Certificate-sign-request&quot; c2pa-public-key certificate-sign-request (invk c2pa-public-key))</title>
+   <circle style='fill: blue;' cx='39.960' cy='489.960' r='6.000'/></g>
+  <path
+   d='M 39.960 414.960 Q 136.920 377.460 233.880 414.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g>
+   <title>(cat &quot;Sign Certificate-sign-request&quot; c2pa-public-key certificate-sign-request)</title>
+   <circle cx='39.960' cy='414.960' r='6.000'/></g>
+  <g>
+   <title>(cat (enc &quot;attestation&quot; nonce attestation-info c2pa-public-key (invk attestation-public-key)) attestation-chain)</title>
+   <circle style='fill: blue;' cx='39.960' cy='339.960' r='6.000'/></g>
+  <path
+   d='M 39.960 264.960 Q 136.920 227.460 233.880 264.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle cx='39.960' cy='264.960' r='6.000'/></g>
+  <g><title>(cat nonce nonce-experation-info)</title>
+   <circle style='fill: blue;' cx='39.960' cy='189.960' r='6.000'/></g>
+  <path
+   d='M 39.960 114.960 Q 86.940 114.960 133.920 114.960'
+   style='stroke-width: 0.960; stroke: black; marker-end: url(#arrow); fill: none;'/>
+  <g><title>challange-request</title>
+   <circle cx='39.960' cy='114.960' r='6.000'/></g>
+  <g>
+   <title>((nonce nonce) (nonce-experation-info nonce-experation-info) (attestation-info attestation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='239.880' y='77.460'
+    style='text-anchor: middle;'>pixel-strongbox</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (c2pa-public-key c2pa-public-key))</title>
+   <text
+    x='139.920' y='77.460'
+    style='text-anchor: middle;'>google-service</text></g>
+  <g>
+   <title>((nonce nonce) (challange-request challange-request) (nonce-experation-info nonce-experation-info) (attestation-chain attestation-chain) (attestation-info attestation-info) (certificate-sign-request certificate-sign-request) (X509-certificate X509-certificate) (ca-certificate-chain ca-certificate-chain) (photo photo) (generate_manifest generate_manifest) (attestation-public-key attestation-public-key) (c2pa-public-key c2pa-public-key))</title>
+   <text x='39.960' y='77.460' style='text-anchor: middle;'>pixel</text>
+   </g>
+  <text
+   x='139.920' y='39.960'
+   style='text-anchor: middle;'>pixel-c2pa 5</text></svg></div>
+
+<pre>(defskeleton pixel-c2pa
+  (vars
+    (challange-request nonce nonce-experation-info attestation-chain
+      certificate-sign-request attestation-info X509-certificate
+      ca-certificate-chain photo generate_manifest text)
+    (attestation-public-key c2pa-public-key akey))
+  (defstrand pixel 10 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (attestation-info attestation-info)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand google-service 4 (nonce nonce)
+    (challange-request challange-request)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request)
+    (X509-certificate X509-certificate)
+    (ca-certificate-chain ca-certificate-chain)
+    (c2pa-public-key c2pa-public-key))
+  (defstrand pixel-strongbox 6 (nonce nonce)
+    (nonce-experation-info nonce-experation-info)
+    (attestation-info attestation-info)
+    (attestation-chain attestation-chain)
+    (certificate-sign-request certificate-sign-request) (photo photo)
+    (generate_manifest generate_manifest)
+    (attestation-public-key attestation-public-key)
+    (c2pa-public-key c2pa-public-key))
+  (precedes ((0 0) (1 0)) ((0 2) (2 0)) ((0 4) (2 2)) ((0 6) (1 2))
+    ((0 8) (2 4)) ((1 1) (0 1)) ((1 3) (0 7)) ((2 1) (0 3))
+    ((2 3) (0 5)) ((2 5) (0 9)))
+  (non-orig (invk attestation-public-key) (invk c2pa-public-key))
+  (uniq-orig nonce)
+  (uniq-gen c2pa-public-key)
+  (label 5)
+  (realized)
+  (shape)
+  (maps
+    ((0 1 2)
+      ((challange-request challange-request) (nonce nonce)
+        (nonce-experation-info nonce-experation-info)
+        (attestation-chain attestation-chain)
+        (certificate-sign-request certificate-sign-request)
+        (attestation-info attestation-info)
+        (X509-certificate X509-certificate)
+        (ca-certificate-chain ca-certificate-chain) (photo photo)
+        (generate_manifest generate_manifest)
+        (attestation-public-key attestation-public-key)
+        (c2pa-public-key c2pa-public-key))))
+  (origs (nonce (1 1)))
+  (ugens (c2pa-public-key (2 1))))</pre>
+
+</body>
+</html>
