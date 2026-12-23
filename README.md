@@ -29,6 +29,12 @@ This research investigates the security, privacy, and certificate revocation pro
 
 We examine the relationship between Android hardware attestation, Remote Key Provisioning (RKP), and C2PA certificate acquisition to determine whether compromised devices can be prevented from obtaining new signing certificates while preserving public-facing privacy.
 
+## Research Deliverables
+
+- [Research Paper (PDF)](reports/final-paper.pdf) — Detailed research methodology, formal analysis, findings, and discussion.
+- [Research Presentation (PDF)](reports/final-presentation.pdf) — Overview of our research and experimental results.
+- [Research Poster (PDF)](reports/final-poster.pdf) — Concise visual summary of our research objectives, methodology, and key findings.
+
 ## Motivation
 
 <p align="center">
