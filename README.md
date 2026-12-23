@@ -31,9 +31,30 @@ We examine the relationship between Android hardware attestation, Remote Key Pro
 
 ## Motivation
 
+<p align="center">
+<img src="assets/diagrams/Real_or_AI.png" width="600">
+</p>
+<p align="center">
+  <em>Figure: Real photo, or AI-generated?</em>
+</p>
+
 C2PA provides cryptographically verifiable information about the origin and history of digital content. However, previous research demonstrated that a compromised Google Pixel can use legitimate hardware-backed signing credentials to sign arbitrary images outside the intended camera workflow.
 
 Revoking individual signing certificates may be insufficient if a compromised device can continually acquire new credentials. At the same time, device-level revocation raises questions about anonymity and unlinkability.
+
+<p align="center">
+  <img src="assets/diagrams/Two_Scenarios_of_Revocation.png" width="600"
+       alt="Two Scenarios of Revocation">
+</p>
+
+<p align="center">
+  <em>Figure: Two Scenarios of Revocation:</em>
+  <br>
+  <em>Scenario 1: Device-level revocation.</em>
+  <br>
+  <em>Scenario 2: Revoking individual signing certificates.</em>
+</p>
+
 
 ## Research Objectives
 
@@ -42,6 +63,101 @@ Revoking individual signing certificates may be insufficient if a compromised de
 -   Investigate Google's privacy-by-design claims and potential device-level linkability.
 -   Evaluate the feasibility of targeted device-level revocation.
 -   Formally analyze the certificate acquisition protocol using CPSA.
+
+## Background
+
+### C2PA
+
+The Coalition for Content Provenance and Authenticity (C2PA)
+develops a technical standard for cryptographically verifiable
+digital content provenance.
+
+<p align="center">
+  <img src="assets/diagrams/C2PA_Workflow.png" width="500"
+       alt="C2PA content provenance workflow">
+</p>
+
+<p align="center">
+  <em>Figure: Overview of the C2PA content signing and
+  verification workflow.</em>
+</p>
+
+### OCSP
+
+C2PA uses the Online Certificate Status Protocol (OCSP) and OCSP stapling to implement revocation. C2PA does not use Certificate Revocation Lists (CRLs). [C2PA Docs](https://spec.c2pa.org/specifications/specifications/2.0/specs/C2PA_Specification.html)
+
+The Online Certificate Status Protocol (OCSP) is an Internet protocol (defined in RFC 2560 and updated in RFC 6960) that lets clients check whether an X.509 digital certificate, like an HTTPS/TLS certificate, has been revoked before its expiration date.
+
+<p align="center">
+  <img src="assets/diagrams/Online_Certificate_Status_Protocol_OCSP.png" width="800"
+       alt="Online Certificate Status Protocol (OCSP) workflow">
+</p>
+
+<p align="center">
+  <em>Figure: Overview of the Online Certificate Status Protocol (OCSP) workflow.</em>
+</p>
+
+## Experimental Analysis
+
+<p align="center">
+  <img src="assets/diagrams/Certificate_Chains.png" width="500"
+       alt="Certificate Chain used in C2PA Image Signing">
+</p>
+
+<p align="center">
+  <em>Figure: Certificate Chain used in C2PA Image Signing.</em>
+</p>
+
+### Certificate Acquisition Protocol
+
+The certificate acquisition process involves a challenge
+request, hardware-backed key attestation, and submission
+of a Certificate Signing Request (CSR) to Google's
+certificate registration service.
+
+<table>
+  <tr>
+    <th>Challenge Request</th>
+    <th>Certificate Enrollment</th>
+  </tr>
+  <tr>
+    <td>
+      <img src="assets/diagrams/signing_flow_1.png" width="450">
+    </td>
+    <td>
+      <img src="assets/diagrams/signing_flow_2.png" width="450">
+    </td>
+  </tr>
+</table>
+
+### Experimental Image Signing Results
+
+We successfully reproduced the C2PA image signing proof
+of concept using a rooted Google Pixel 10 Pro and the
+Keystork framework.
+
+Our experiments demonstrated that arbitrary images could
+be signed using a hardware-backed signing key and a
+Google-issued C2PA signing certificate, outside the
+intended camera capture workflow.
+
+These experiments provided the foundation for our subsequent
+analysis of certificate acquisition, hardware attestation,
+certificate revocation, and device-level privacy.
+
+Content Credentials can be verified through several verifiers, including [contentauthenticity.org](https://verify.contentauthenticity.org/).
+
+The following is one of the images signed during our experiments: 
+<table>
+  <tr>
+    <td>
+      <img src="assets/signed_images/enc_dr_enis.png" width="350">
+    </td>
+    <td>
+      <img src="assets/signed_images/dr_enis_verified.png" height="450">
+    </td>
+  </tr>
+</table>
 
 ## Methodology
 
@@ -54,6 +170,14 @@ Revoking individual signing certificates may be insufficient if a compromised de
 
 ## Key Findings
 
+<p align="center">
+<img src="assets/diagrams/Potential_Network_Vulnerability.png" width="500"
+       alt="Potential Man in the Middle Vulnerability diagram">
+</p>
+<p align="center">
+  <em>Figure: Potential Network-Level Privacy Risks.</em>
+</p>
+
 -   Hardware-backed private key protection does not prevent unauthorized use of signing functionality on a compromised device.
 -   C2PA certificate enrollment incorporates hardware attestation evidence alongside a certificate signing request.
 -   The C2PA signing certificates examined in our experiments had validity periods of approximately 30 days.
@@ -61,6 +185,24 @@ Revoking individual signing certificates may be insufficient if a compromised de
 -   This relationship provides a potential basis for Google to associate C2PA signing certificates with individual physical devices, even when persistent device identifiers are not publicly exposed.
 -   Targeted restrictions on future RKP provisioning and revocation of existing attestation credentials could complement C2PA signing certificate revocation.
 -   Controlled HTTPS interception of the proof-of-concept client exposed enrollment messages.
+
+
+### Certificate Source Remote Key Provisioning
+<p align="left">
+   <img src="assets/diagrams/Certificate_Source_Remote_Key_Provisioning.png" width="700"
+       alt="Certificate Source Remote Key Provisioning">
+</p>
+
+### RKP is Not Anonymous to Google
+<p align="left">
+   <img src="assets/diagrams/RKP_is_Not_Anonymous_to_Google_1.png" width="700"
+       alt="RKP is Not Anonymous to Google 1">
+</p>
+<p align="left">
+   <img src="assets/diagrams/RKP_is_Not_Anonymous_to_Google_2.png" width="700"
+       alt="RKP is Not Anonymous to Google 2">
+</p>
+
 
 ## Privacy and Revocation
 
@@ -104,7 +246,7 @@ The `cpsa/` directory contains the formal protocol model
 and its generated analysis results.
 
 | File | Description |
-|------|-------------|
+|-----------|-------------|
 | [pixel-c2pa.scm](cpsa/pixel-c2pa.scm) | CPSA source file containing the protocol model, roles, assumptions, and initial skeletons. |
 | [pixel-c2pa.xhtml](cpsa/pixel-c2pa.xhtml) | Generated visualization of the CPSA analysis results. |
 | [pixel-c2pa_shapes.xhtml](cpsa/pixel-c2pa_shapes.xhtml) | Generated visualization focusing on the resulting protocol shapes. |
@@ -230,6 +372,14 @@ exploitable vulnerabilities in the deployed implementation.
 
 ## Charles Proxy Configuration
 
+<p align="center">
+<img src="assets/diagrams/charles_proxy.png" width="500"
+       alt="Charles Proxy diagram">
+</p>
+<p align="center">
+   <a href="https://medium.com/@dilsreccse/analytics-testing-tealium-ga-for-mobile-apps-using-charles-3b0670958ea8">image source</a>
+</p>
+
 Charles Proxy was used to inspect HTTPS traffic during the C2PA certificate enrollment protocol.
 
 To reproduce these experiments:
@@ -250,6 +400,14 @@ For additional configuration instructions, see the
 
 
 ## Reproducing the Image Signing Experiment
+
+<p align="center">
+<img src="assets/diagrams/keystork.png" width="300"
+       alt="keystork logo">
+</p>
+<p align="center">
+  <a href="https://github.com/DavidBuchanan314/keystork">image source</a>
+</p>
 
 As part of our experimental analysis, we reproduced David Buchanan's
 C2PA image signing proof of concept using a rooted Google Pixel 10 Pro
@@ -352,4 +510,5 @@ certificate revocation and privacy properties.
 -   [Android Hardware-Backed Key Attestation](https://developer.android.com/privacy-and-security/security-key-attestation)
 -   [Android Attestation Certificate Status List](https://android.googleapis.com/attestation/status)
 -   [Guardsquare: Android Remote Key Provisioning Attacks](https://www.guardsquare.com/blog/android-remote-key-provisioning-attacks)
+-   [Charles Proxy Documentation](https://www.charlesproxy.com/documentation/)
 -   [Keystork --- David Buchanan](https://github.com/DavidBuchanan314/keystork)
