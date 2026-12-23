@@ -1,73 +1,355 @@
-# keystork
+# Analysis of C2PA Certificate Revocation on Google Pixel Devices
 
-> [!WARNING]
-> This tool is unfinished! It is functional but hasn't been thoroughly tested yet, and there's a lot of claudeslop still to be cleaned up. Expect breaking changes. I'm publishing it now because I got scooped by Quarkslab, who had a similar idea: https://blog.quarkslab.com/bypassing-android-hardware-attestation.html
->
-> Comparatively, my approach has greater prerequisites (requires root LPE), but has significantly stronger results. Their approach assumes a broken backend that does not verify `attestationApplicationId`, whereas mine does not. Expect a full writeup in human prose, eventually.
->
-> P.S. Do not trust any of the code comments, I keep Claude in the dark about certain details to avoid refusals (and it isn't allowed to read or edit this file).
+**UMBC \| INSuRE+E Cybersecurity Research \| Fall 2026**
 
-<img width="512px" alt="keystork logo" src="https://github.com/user-attachments/assets/83dbe9d5-a388-404c-8c8d-2eb77220670b" />
+## Research Team
 
-This started off as a "keystore2-over-ip" tool (hence the name), but it's scope-crept into a more general headless-device-puppeteering swiss-army-knife,
-including reimplementing some `adb` functionality (useful when adbd isn't running as root, or isn't running at all).
+University of Maryland, Baltimore County (UMBC)
 
-The tool assumes you have unrestricted root access on a device with a locked bootloader and stock AVB keys.
-This is relatively uncommon, but I'll soon be publishing tools to make it easier (I originally planned to release this alongside my own LPE tool, but in the meantime, you may have success with tools like https://github.com/alex193a/Root-My-Pixel, https://github.com/BuSung-dev/Root-My-Galaxy or https://github.com/NebuSec/CyberMeowfia/tree/main/IonStack (I've only tested RootMyPixel so far, and it works on fully patched Pixel 8a and 9a devices, as of 2026-08-23)).
-It does still *work* with an unlocked bootloader, but the results of anything attestation-related will be less useful.
+-   Shrikant Bhatnagar
+-   Krishna M. Chaulagain
+-   Lorena Sarasua-Fernandez
+-   Ilya Shchelokov
 
-There are two main components, the `keystorkd` service that runs on the target device, and a Python client library that runs on the host.
-The library also comes with a CLI tool.
+**Problem Mentor:** Edward Zieglar (NSA)\
+**Supervising Faculty:** Alan T. Sherman (UMBC), Sean Moulton (UMBC)
 
-An incomplete list of features:
+## Tools and Technologies
 
-- Play Integrity token minting (including `MEETS_STRONG_INTEGRITY`). (see `examples/google_play_integrity.py`)
-- Unrestricted KeyStore access (including Android Key Attestation)
-- `X-Goog-Spatula` token minting (assuming a pre-provisioned DeviceKey).
-- `X-Firebase-AppCheck` token minting.
-- Remote file read (like `adb pull`).
-- Remote execve (like `adb shell`, but also scriptable via Python API).
+-   Google Pixel 10 Pro and Android StrongBox
+-   Android Debug Bridge (ADB)
+-   Keystork
+-   Python and OpenSSL
+-   Charles Proxy and tcpdump
+-   Cryptographic Protocol Shapes Analyzer (CPSA version 4.4.8)
 
-## Quickstart
+## Project Overview
 
-```sh
-# build the server (make sure ANDROID_HOME and ANDROID_NDK_ROOT are set)
-cmake -S server -B build
-cmake --build build -j
+This research investigates the security, privacy, and certificate revocation properties of Google's implementation of the Coalition for Content Provenance and Authenticity (C2PA) on Pixel devices.
 
-# install the client python module
-python3 -m pip install -e client/
+We examine the relationship between Android hardware attestation, Remote Key Provisioning (RKP), and C2PA certificate acquisition to determine whether compromised devices can be prevented from obtaining new signing certificates while preserving public-facing privacy.
 
-# push to the device, start the server, and forward the socket
-adb push build/keystorkd /data/local/tmp/
-adb shell su -c "/data/local/tmp/keystorkd -d"
-adb forward tcp:9432 localabstract:keystork
+## Motivation
+
+C2PA provides cryptographically verifiable information about the origin and history of digital content. However, previous research demonstrated that a compromised Google Pixel can use legitimate hardware-backed signing credentials to sign arbitrary images outside the intended camera workflow.
+
+Revoking individual signing certificates may be insufficient if a compromised device can continually acquire new credentials. At the same time, device-level revocation raises questions about anonymity and unlinkability.
+
+## Research Objectives
+
+-   Reconstruct Google's C2PA certificate acquisition protocol.
+-   Examine the relationship between hardware attestation, RKP, and C2PA certificate issuance.
+-   Investigate Google's privacy-by-design claims and potential device-level linkability.
+-   Evaluate the feasibility of targeted device-level revocation.
+-   Formally analyze the certificate acquisition protocol using CPSA.
+
+## Methodology
+
+-   **Protocol reconstruction:** Examined the `getChallenge` and `enrollAndroid` API exchanges, including challenge nonces, certificate signing requests, and attestation chains.
+-   **Experimental reproduction:** Reproduced arbitrary image signing using Google-issued C2PA certificates on a rooted Pixel 10 Pro.
+-   **Certificate analysis:** Inspected certificate chains, public keys, serial numbers, validity periods, attestation extensions, and revocation information.
+-   **RKP analysis:** Investigated attestation credential storage, consumption, and replenishment.
+-   **Network analysis:** Examined certificate acquisition traffic using Charles Proxy and packet capture tools.
+-   **Formal analysis:** Developed symbolic protocol models using the Cryptographic Protocol Shapes Analyzer (CPSA).
+
+## Key Findings
+
+-   Hardware-backed private key protection does not prevent unauthorized use of signing functionality on a compromised device.
+-   C2PA certificate enrollment incorporates hardware attestation evidence alongside a certificate signing request.
+-   The C2PA signing certificates examined in our experiments had validity periods of approximately 30 days.
+-   RKP authenticates devices using hardware-rooted identities derived from a Unique Device Secret (UDS). Credentials provisioned through RKP can subsequently appear in application key attestation chains.
+-   This relationship provides a potential basis for Google to associate C2PA signing certificates with individual physical devices, even when persistent device identifiers are not publicly exposed.
+-   Targeted restrictions on future RKP provisioning and revocation of existing attestation credentials could complement C2PA signing certificate revocation.
+-   Controlled HTTPS interception of the proof-of-concept client exposed enrollment messages.
+
+## Privacy and Revocation
+
+Our central research inference is that public-facing unlinkability and issuer-side device identification are not necessarily mutually exclusive.
+
+
+| Revocation Level | Target | Intended Effect |
+| --- | --- | --- |
+| Device | Hardware-rooted device identity | Restrict future RKP provisioning |
+| Attestation | Attestation certificate  | Prevent acceptance of revoked attestation credentials |
+|  C2PA signing | C2PA signing certificate | Affect trust in previously issued signing credentials |
+
+
+The effectiveness of device-level revocation depends on Google's provisioning and enrollment policies.
+
+## Future Work
+
+-   Investigate native clients' resistance to TLS interception.
+-   Compare attestation chains across physical devices and enrollment sessions.
+-   Characterize attestation credential reuse and rotation.
+-   Investigate cross-service correlation between RKP and C2PA.
+-   Evaluate the enforcement of device-level and attestation-level revocation.
+-   Extend CPSA models to additional adversarial scenarios.
+
+
+## Formal Protocol Analysis (CPSA)
+
+We used the Cryptographic Protocol Shapes Analyzer (CPSA) version 4.4.8 to
+formally model and analyze the C2PA certificate acquisition protocol on Google Pixel devices.
+
+The model represents interactions between the Pixel device,
+StrongBox, and Google's certificate registration authority.
+
+Our analysis examines possible protocol executions,
+authentication properties, and ordering constraints under
+the Dolev–Yao adversarial model.
+
+### CPSA Files
+
+The `cpsa/` directory contains the formal protocol model
+and its generated analysis results.
+
+| File | Description |
+|------|-------------|
+| [pixel-c2pa.scm](cpsa/pixel-c2pa.scm) | CPSA source file containing the protocol model, roles, assumptions, and initial skeletons. |
+| [pixel-c2pa.xhtml](cpsa/pixel-c2pa.xhtml) | Generated visualization of the CPSA analysis results. |
+| [pixel-c2pa_shapes.xhtml](cpsa/pixel-c2pa_shapes.xhtml) | Generated visualization focusing on the resulting protocol shapes. |
+
+
+### Viewing the Results
+
+No CPSA installation is required to view the existing results. 
+Simply download either XHTML file and open it in a web browser.
+
+The diagrams illustrate protocol participants, message
+exchanges, causal relationships, and possible protocol
+executions identified by CPSA.
+
+
+### Intended vs. Discovered Protocol Execution
+
+The following diagrams compare the intended C2PA certificate
+acquisition and signing protocol with a shape discovered by
+CPSA when explicit ordering constraints are omitted.
+
+Findings in our Models:
+- Potential Message Relay or Interception
+- Possible Man-in-the-Middle (MITM) Attack
+- Potential Camera Image Forgery Through 
+- Unauthorized Signing
+
+
+<table>
+  <tr>
+    <th>Intended Protocol Execution</th>
+    <th>CPSA-Discovered Shape</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <img src="assets/diagrams/cpsa_intended.png" width="350"
+           alt="Intended protocol execution">
+    </td>
+    <td valign="top">
+      <img src="assets/diagrams/cpsa_discovered.png" width="350"
+           alt="CPSA-discovered protocol shape">
+    </td>
+  </tr>
+  <tr style="font-style: italic;">
+    <td>
+      Expected sequence of interactions between the Pixel,
+      Google's registration authority, and StrongBox.
+    </td>
+    <td>
+      A possible protocol shape identified by CPSA without
+      explicit ordering constraints.
+    </td>
+  </tr>
+</table>
+
+The discovered shape highlights several differences from
+the intended protocol execution:
+
+- The challenge nonce can reach StrongBox without an explicit
+  forwarding event from the Pixel.
+- Google's enrollment operation depends on the signed CSR,
+  without establishing the intended Pixel transmission event.
+- The signed manifest can reach the Pixel without establishing
+  the intended signing request as a causal prerequisite.
+
+These results illustrate the importance of explicitly modeling
+authentication and ordering constraints. They do not, by
+themselves, demonstrate exploitable vulnerabilities in the
+deployed protocol.
+
+The annotated diagrams are provided in the `assets/diagrams` directory.
+The original CPSA model and generated visualizations are
+available in the `cpsa/` directory.
+
+
+### Reproducing the Analysis
+
+Install CPSA by following the instructions provided in the
+[official CPSA repository](https://github.com/mitre/cpsa).
+
+Navigate to the directory containing the protocol model:
+
+```bash
+cd cpsa
 ```
 
-## How We Sidestep Play Integrity Attestation
+Run the protocol analysis:
 
-Despite what the marketing copy wants you to think, Play Integrity does not at all attest the integrity of an app.
-In practice, it only attests the integrity of the early boot chain. 
-If you have any exploit that kicks in after that point (e.g. root LPE), the world is your oyster.
+```bash
+cpsa -o results.txt model.scm
+```
 
-Keystork's token extraction feature works by hooking the zygote app spawn, and substituting our own class .dex instead
-of whatever classes the app originally wanted to load.
-Our custom .dex ships a copy of the Play Integrity SDK, calls it, and hands the returned token back to the keystork daemon.
-This blocks any of the app's original code from executing, so there's absolutely nothing the app can do to mitigate it.
+Generate the XHTML visualization:
 
-## How We Sidestep Android Key Attestation
+```bash
+cpsagraph -o results.xhtml results.txt
+```
 
-Access to KeyStore is gated only by the uid of the caller, so producing arbitrary """integrity""" attestations is trivial.
-Just setuid to that of the target app, and ask nicely.
+Extract the resulting shapes:
 
-## Impacts
+```bash
+cpsashapes -o shapes.txt results.txt
+```
 
-My use of the word "sidestep" is deliberate.
-It would be misleading to say that this *completely* breaks Play Integrity and Android Key Attestation,
-since you still need a genuine physical device in your posession to mint the tokens on.
-We aren't pulling them out of thin air.
-However, for many (most?) use cases it completely defeats the purpose.
+Generate the shapes visualization:
 
-Perhaps those who've been begging app developers to add GrapheneOS's AVB keys to their Android Key Attestation allowlist
-should instead consider asking them to remove the attestation entirely (thus enabling support for GrapheneOS, *and* all other 3rd party OSes),
-citing this repo as proof of its uselessness. If that doesn't work, maybe open a PR adding a PoC against their app to the `examples/` directory.
+```bash
+cpsagraph -o shapes.xhtml shapes.txt
+```
+
+Replace `model.scm` with the actual source filename.
+
+Open the generated XHTML files in a web browser to examine
+the results.
+
+### Scope and Limitations
+
+The CPSA results describe possible protocol executions
+under the assumptions specified in the formal model.
+They do not, by themselves, establish the existence of
+exploitable vulnerabilities in the deployed implementation.
+
+
+## Charles Proxy Configuration
+
+Charles Proxy was used to inspect HTTPS traffic during the C2PA certificate enrollment protocol.
+
+To reproduce these experiments:
+
+1. Install Charles Proxy.
+2. Enable SSL Proxying for the relevant endpoints.
+3. Generate and export your own Charles Proxy root CA certificate
+   (`Help > SSL Proxying > Save Charles Root Certificate`).
+4. Configure your experimental environment to trust the exported
+   certificate and route HTTPS requests through Charles Proxy.
+
+The Charles Proxy root CA certificate used during our experiments
+is not included in this repository. Researchers should generate
+their own certificate for their local experimental environment.
+
+For additional configuration instructions, see the
+[Charles Proxy SSL Proxying documentation](https://www.charlesproxy.com/documentation/proxying/ssl-proxying/).
+
+
+## Reproducing the Image Signing Experiment
+
+As part of our experimental analysis, we reproduced David Buchanan's
+C2PA image signing proof of concept using a rooted Google Pixel 10 Pro
+and the Keystork framework.
+
+The experiment was successfully reproduced using both macOS
+(Apple Silicon) and a Windows-hosted Linux environment.
+
+Reproducing this experiment assumes a rooted Google Pixel phone.
+
+### Prerequisites
+
+- Rooted Google Pixel device
+- USB debugging enabled
+- Android Debug Bridge (ADB)
+- OpenJDK 17
+- Android SDK (API level 36)
+- Android NDK (29.0.14206865)
+- Android Build Tools (36.0.0)
+- CMake
+- Python 3 and pip
+- Python virtual environment
+- Keystork
+- c2pa-python
+
+### Platform-Specific Setup
+
+The image signing experiment was reproduced on both macOS (Apple Silicon) and a Windows-hosted Linux environment.
+The installation and build procedures differ depending on the host operating system.
+
+| Platform | Environment | Setup Guide |
+|----------|-------------|-------------|
+| macOS | Native macOS (Apple Silicon) | [macOS Setup Guide](docs/setup-macos.md) |
+| Windows | Ubuntu/Linux environment | [Windows Setup Guide](docs/setup-windows.md) |
+
+The macOS setup required additional configuration for the Protocol
+Buffers compiler (`protoc` 3.19.6) and Python package discovery.
+
+The Windows/Linux setup required a Python virtual environment
+to accommodate Ubuntu's externally managed Python environment.
+
+### Python Dependencies
+
+The Python package used for C2PA operations is `c2pa-python`,
+which is imported in Python as `c2pa`.
+
+Do not install the unrelated package named `c2pa` from PyPI.
+
+### Experimental Workflow
+
+The image signing experiment consists of the following stages:
+
+1. Configure the host development environment.
+2. Build the Keystork server for Android.
+3. Connect the rooted Pixel device to the host.
+4. Establish communication between the host and the device.
+5. Execute the image signing proof of concept.
+6. Examine the resulting C2PA signing certificate and signed image.
+
+### Certificate and Traffic Analysis
+
+During the experiment, we examined the certificate enrollment process, including:
+
+- Challenge requests and responses
+- Hardware-backed key attestation
+- Certificate Signing Requests (CSRs)
+- Attestation certificate chains
+- Issued C2PA signing certificates
+- Timestamp requests
+- Resulting signed images
+
+Charles Proxy was used to inspect HTTPS requests generated by
+the Python proof of concept in a controlled experimental environment.
+
+### Sensitive Research Artifacts
+
+Device-specific attestation certificates, private keys,
+authentication tokens, and other sensitive experimental
+artifacts are not intended for public distribution.
+
+Researchers reproducing these experiments should generate
+their own credentials and use devices they own or are
+authorized to test.
+
+### Attribution
+
+This experiment builds upon David Buchanan's original research
+and Keystork framework.
+
+- [Keystork](https://github.com/DavidBuchanan314/keystork)
+
+Our research extends this work through certificate inspection,
+protocol analysis, formal modeling, and investigation of
+certificate revocation and privacy properties.
+
+
+## References and Resources
+
+-   [C2PA Technical Specifications](https://spec.c2pa.org/)
+-   [Android Hardware-Backed Key Attestation](https://developer.android.com/privacy-and-security/security-key-attestation)
+-   [Android Attestation Certificate Status List](https://android.googleapis.com/attestation/status)
+-   [Guardsquare: Android Remote Key Provisioning Attacks](https://www.guardsquare.com/blog/android-remote-key-provisioning-attacks)
+-   [Keystork --- David Buchanan](https://github.com/DavidBuchanan314/keystork)
