@@ -88,3 +88,10 @@ server/agent/apk/.gradle/
 # Local SDK and NDK paths
 env.sh
 Downloads.pem
+
+# Sensitive network captures
+*.har
+*.chlz
+
+# Local environment variables
+.env
